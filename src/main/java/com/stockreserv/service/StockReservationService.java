@@ -12,6 +12,7 @@ import com.stockreserv.repository.ReservationRepository;
 import com.stockreserv.repository.StockMovementRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,6 +33,37 @@ public class StockReservationService {
         this.reservationRepository = reservationRepository;
         this.orderRepository = orderRepository;
         this.stockMovementRepository = stockMovementRepository;
+    }
+
+    @Transactional
+    public Product createProduct(String sku, String name, int totalStock) {
+        if (productRepository.findBySku(sku).isPresent()) {
+            throw new IllegalStateException("Product with SKU already exists: " + sku);
+        }
+        Instant now = Instant.now();
+        Product saved = productRepository.save(new Product(sku, name, totalStock, 0));
+        if (totalStock > 0) {
+            stockMovementRepository.save(new StockMovement(
+                    saved,
+                    totalStock,
+                    "INITIAL_STOCK",
+                    "PRD-" + saved.getId(),
+                    now
+            ));
+        }
+        return saved;
+    }
+
+    @Transactional(readOnly = true)
+    public Product getProduct(Long productId) {
+        return productRepository.findById(productId)
+                .orElseThrow(() -> new IllegalArgumentException("Product not found: " + productId));
+    }
+
+    @Transactional(readOnly = true)
+    public List<StockMovement> getMovements(Long productId) {
+        getProduct(productId);
+        return stockMovementRepository.findByProductIdOrderByCreatedAtDesc(productId);
     }
 
     @Transactional
@@ -147,5 +179,35 @@ public class StockReservationService {
         ));
 
         return saved;
+    }
+
+    @Transactional
+    public int expireOverdueReservations() {
+        Instant now = Instant.now();
+        int expiredCount = 0;
+
+        for (Reservation reservation : reservationRepository.findByStatus(ReservationStatus.ACTIVE)) {
+            if (!reservation.getExpiresAt().isAfter(now)) {
+                Product product = productRepository.findByIdForUpdate(reservation.getProduct().getId())
+                        .orElseThrow(() -> new IllegalArgumentException("Product not found"));
+
+                int qty = reservation.getQuantity();
+                product.setReservedStock(Math.max(0, product.getReservedStock() - qty));
+                productRepository.save(product);
+
+                reservation.setStatus(ReservationStatus.EXPIRED);
+                reservationRepository.save(reservation);
+
+                stockMovementRepository.save(new StockMovement(
+                        product,
+                        qty,
+                        "RESERVATION_EXPIRED",
+                        "RES-" + reservation.getId(),
+                        now
+                ));
+                expiredCount++;
+            }
+        }
+        return expiredCount;
     }
 }
