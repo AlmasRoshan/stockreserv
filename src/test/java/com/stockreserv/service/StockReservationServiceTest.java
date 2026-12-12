@@ -3,6 +3,7 @@ package com.stockreserv.service;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.stockreserv.entity.Order;
 import com.stockreserv.entity.Product;
@@ -51,6 +52,18 @@ class StockReservationServiceTest {
     }
 
     @Test
+    void createsProductWithZeroStockWithoutInitialMovement() {
+        Product created = stockReservationService.createProduct("SKU-205", "HDMI Cable", 0);
+
+        assertNotNull(created.getId());
+        assertEquals(0, created.getTotalStock());
+        assertEquals(0, created.getReservedStock());
+
+        List<StockMovement> movements = stockReservationService.getMovements(created.getId());
+        assertTrue(movements.isEmpty());
+    }
+
+    @Test
     void rejectsDuplicateSkuAndMissingProduct() {
         stockReservationService.createProduct("SKU-202", "Webcam", 5);
 
@@ -84,6 +97,43 @@ class StockReservationServiceTest {
     }
 
     @Test
+    void reservesStockWithDefaultTtlWhenTtlIsNonPositive() {
+        Product product = stockReservationService.createProduct("SKU-206", "Mouse Pad", 10);
+        Instant beforeCall = Instant.now();
+
+        Reservation reservation = stockReservationService.reserveStock(product.getId(), 2, 0);
+
+        assertEquals(ReservationStatus.ACTIVE, reservation.getStatus());
+        assertTrue(reservation.getExpiresAt().isAfter(beforeCall.plus(14, ChronoUnit.MINUTES)));
+    }
+
+    @Test
+    void rejectsConfirmingMissingOrInactiveOrExpiredReservation() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> stockReservationService.confirmOrder(999999L, "CUST-999")
+        );
+
+        Product product = stockReservationService.createProduct("SKU-207", "Docking Station", 10);
+        Reservation reservation = stockReservationService.reserveStock(product.getId(), 2, 15);
+        stockReservationService.confirmOrder(reservation.getId(), "CUST-002");
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> stockReservationService.confirmOrder(reservation.getId(), "CUST-002")
+        );
+
+        Reservation expiredCandidate = stockReservationService.reserveStock(product.getId(), 2, 15);
+        expiredCandidate.setExpiresAt(Instant.now().minus(5, ChronoUnit.MINUTES));
+        reservationRepository.save(expiredCandidate);
+
+        assertThrows(
+                IllegalStateException.class,
+                () -> stockReservationService.confirmOrder(expiredCandidate.getId(), "CUST-003")
+        );
+    }
+
+    @Test
     void cancelsActiveReservationAndReleasesStock() {
         Product product = stockReservationService.createProduct("SKU-203", "Monitor Stand", 8);
         Reservation reservation = stockReservationService.reserveStock(product.getId(), 3, 15);
@@ -105,22 +155,26 @@ class StockReservationServiceTest {
     @Test
     void expiresOverdueReservationsAndReleasesStock() {
         Product product = stockReservationService.createProduct("SKU-204", "Desk Lamp", 12);
-        Reservation reservation = stockReservationService.reserveStock(product.getId(), 5, 15);
+        Reservation overdue = stockReservationService.reserveStock(product.getId(), 5, 15);
+        Reservation future = stockReservationService.reserveStock(product.getId(), 2, 30);
 
         Instant past = Instant.now().minus(10, ChronoUnit.MINUTES);
-        reservation.setExpiresAt(past);
-        reservationRepository.save(reservation);
+        overdue.setExpiresAt(past);
+        reservationRepository.save(overdue);
 
         int expiredCount = stockReservationService.expireOverdueReservations();
         assertEquals(1, expiredCount);
 
-        Reservation afterExpire = reservationRepository.findById(reservation.getId()).orElseThrow();
+        Reservation afterExpire = reservationRepository.findById(overdue.getId()).orElseThrow();
         assertEquals(ReservationStatus.EXPIRED, afterExpire.getStatus());
+
+        Reservation stillActive = reservationRepository.findById(future.getId()).orElseThrow();
+        assertEquals(ReservationStatus.ACTIVE, stillActive.getStatus());
 
         Product updated = productRepository.findById(product.getId()).orElseThrow();
         assertEquals(12, updated.getTotalStock());
-        assertEquals(0, updated.getReservedStock());
-        assertEquals(12, updated.getTotalStock() - updated.getReservedStock());
+        assertEquals(2, updated.getReservedStock());
+        assertEquals(10, updated.getTotalStock() - updated.getReservedStock());
     }
 
     @Test

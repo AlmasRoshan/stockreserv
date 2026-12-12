@@ -75,13 +75,84 @@ class ReservationFlowIntegrationTest {
                 .andExpect(jsonPath("$.totalStock").value(7))
                 .andExpect(jsonPath("$.reservedStock").value(0))
                 .andExpect(jsonPath("$.availableStock").value(7));
+
+        mockMvc.perform(get("/api/products/" + productId + "/movements"))
+                .andExpect(status().isOk());
     }
 
     @Test
-    void returnsBadRequestOnInvalidQuantity() throws Exception {
+    void reservesWithDefaultTtlAndCancelsReservation() throws Exception {
+        String createBody = """
+                {
+                  "sku": "SKU-MONITOR-1",
+                  "name": "4K Monitor",
+                  "totalStock": 8
+                }
+                """;
+
+        String createdJson = mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        long productId = ((Number) JsonPath.read(createdJson, "$.id")).longValue();
+
+        String reserveBody = """
+                {
+                  "productId": %d,
+                  "quantity": 2
+                }
+                """.formatted(productId);
+
+        String reservedJson = mockMvc.perform(post("/api/reservations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(reserveBody))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+
+        long reservationId = ((Number) JsonPath.read(reservedJson, "$.id")).longValue();
+
+        mockMvc.perform(post("/api/reservations/" + reservationId + "/cancel"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CANCELLED"));
+
+        mockMvc.perform(post("/api/products/reservations/expire"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.expiredCount").exists());
+    }
+
+    @Test
+    void handlesValidationConflictAndNotFoundResponses() throws Exception {
         mockMvc.perform(post("/api/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"productId\":1,\"quantity\":0}"))
                 .andExpect(status().isBadRequest());
+
+        String createBody = """
+                {
+                  "sku": "SKU-DUP-1",
+                  "name": "Keyboard",
+                  "totalStock": 5
+                }
+                """;
+
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/products")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(createBody))
+                .andExpect(status().isConflict());
+
+        mockMvc.perform(get("/api/products/999999"))
+                .andExpect(status().isNotFound());
     }
 }
