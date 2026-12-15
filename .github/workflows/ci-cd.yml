@@ -20,7 +20,7 @@ jobs:
           distribution: 'temurin'
 
       - name: Run tests with Maven
-        run: ./mvnw -B test
+        run: mvn -B test
 
       - name: Package JAR
-        run: ./mvnw -B -DskipTests package
+        run: mvn -B -DskipTests package

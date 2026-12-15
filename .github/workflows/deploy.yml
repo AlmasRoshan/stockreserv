@@ -21,7 +21,7 @@ jobs:
           cache: 'maven'
 
       - name: Build and run tests with Maven
-        run: ./mvnw clean verify
+        run: mvn -B clean verify
 
       - name: Copy JAR to EC2
         uses: appleboy/scp-action@v1
