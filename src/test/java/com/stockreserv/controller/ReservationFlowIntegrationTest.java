@@ -36,9 +36,9 @@ class ReservationFlowIntegrationTest {
     private PasswordEncoder passwordEncoder;
 
     private String obtainToken() {
-        String username = "testuser";
+        String username = "adminuser";
         userRepository.findByUsername(username).orElseGet(() ->
-                userRepository.save(new AppUser(username, passwordEncoder.encode("password123"), "USER")));
+                userRepository.save(new AppUser(username, passwordEncoder.encode("password123"), "ADMIN")));
         return jwtService.generateToken(username);
     }
 
