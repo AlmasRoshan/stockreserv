@@ -202,15 +202,26 @@ function renderReservations(items) {
 }
 
 function reservationAction(id, action) {
-  clearAlert();
-  apiRequest("/api/reservations/" + id + "/" + action, "POST")
-    .then(function () {
-      showAlert("Reservation #" + id + " " + action + "ed.");
-      loadDashboard();
-    })
-    .catch(function (err) {
-      showAlert(err.message, "error");
-    });
+    clearAlert();
+    let body = null;
+    if (action === "confirm") {
+        const ref = prompt("Enter customer reference for Reservation #" + id + ":", "CUST-" + id);
+        if (ref === null) return;
+        const trimmed = ref.trim();
+        if (!trimmed) {
+            showAlert("Customer reference is required to confirm a reservation.", "error");
+            return;
+        }
+        body = { customerReference: trimmed };
+    }
+    apiRequest("/api/reservations/" + id + "/" + action, "POST", body)
+        .then(function () {
+            showAlert("Reservation #" + id + " " + action + "ed.");
+            loadDashboard();
+        })
+        .catch(function (err) {
+            showAlert(err.message, "error");
+        });
 }
 
 function escapeText(value) {
