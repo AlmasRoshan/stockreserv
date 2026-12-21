@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StockReserv</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <main class="container">
+    <header class="topbar">
+      <h1>StockReserv</h1>
+      <div id="session-bar" class="hidden">
+        <span id="user-badge"></span>
+        <button id="logout-btn" type="button">Logout</button>
+      </div>
+    </header>
+
+    <div id="alert-banner" class="alert hidden" role="alert"></div>
+
+    <section id="auth-section" class="card">
+      <h2>Login / Register</h2>
+      <form id="login-form" class="stack">
+        <label>Username <input id="login-username" type="text" required /></label>
+        <label>Password <input id="login-password" type="password" required /></label>
+        <div class="row-actions">
+          <button type="submit">Login</button>
+          <button id="register-btn" type="button">Register</button>
+        </div>
+      </form>
+    </section>
+
+    <section id="dashboard-section" class="hidden stack">
+      <div class="stats-grid">
+        <article class="card"><span>Products</span><strong id="stat-products">0</strong></article>
+        <article class="card"><span>Reserved Stock</span><strong id="stat-reserved">0</strong></article>
+        <article class="card"><span>Orders</span><strong id="stat-orders">0</strong></article>
+      </div>
+
+      <div class="actions-grid">
+        <article class="card">
+          <h2>Create Product</h2>
+          <form id="create-product-form" class="stack">
+            <label>Name <input id="product-name" type="text" required /></label>
+            <label>Total Stock <input id="product-stock" type="number" min="1" value="10" required /></label>
+            <button type="submit">Create Product</button>
+          </form>
+        </article>
+
+        <article class="card">
+          <h2>Reserve Stock</h2>
+          <form id="reserve-form" class="stack">
+            <label>Product ID <input id="reserve-product-id" type="number" min="1" required /></label>
+            <label>Quantity <input id="reserve-qty" type="number" min="1" value="1" required /></label>
+            <label>TTL (minutes) <input id="reserve-ttl" type="number" min="1" value="5" required /></label>
+            <button type="submit">Reserve</button>
+          </form>
+        </article>
+      </div>
+
+      <article class="card">
+        <div class="topbar">
+          <h2>Products</h2>
+          <button id="refresh-btn" type="button">Refresh</button>
+        </div>
+        <div id="products-list" class="list"></div>
+      </article>
+
+      <article class="card">
+        <h2>Reservations & Orders</h2>
+        <div id="reservations-list" class="list"></div>
+      </article>
+    </section>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
