@@ -3,6 +3,7 @@ package com.stockreserv.controller;
 import com.stockreserv.dto.CreateProductRequest;
 import com.stockreserv.dto.ProductResponse;
 import com.stockreserv.dto.StockMovementResponse;
+import com.stockreserv.repository.ProductRepository;
 import com.stockreserv.service.StockReservationService;
 import jakarta.validation.Valid;
 import java.util.List;
@@ -21,12 +22,22 @@ import org.springframework.web.bind.annotation.RestController;
 public class ProductController {
 
     private final StockReservationService stockReservationService;
+    private final ProductRepository productRepository;
 
-    public ProductController(StockReservationService stockReservationService) {
+    public ProductController(StockReservationService stockReservationService, ProductRepository productRepository) {
         this.stockReservationService = stockReservationService;
+        this.productRepository = productRepository;
     }
 
     public record ExpireResponse(int expiredCount) {}
+
+    @GetMapping
+    public ResponseEntity<List<ProductResponse>> getAll() {
+        List<ProductResponse> list = productRepository.findAll().stream()
+                .map(ProductResponse::from)
+                .toList();
+        return ResponseEntity.ok(list);
+    }
 
     @PreAuthorize("hasRole('ADMIN')")
     @PostMapping
